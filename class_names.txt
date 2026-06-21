@@ -1,0 +1,16 @@
+ca_hu_kho
+canh_cai
+canh_chua
+canh_chua_khong_ca
+canh_muong
+com_trang
+dau_dua_xao_luoc
+dau_hu_sot_ca
+dau_que
+rau_xao_cu_san
+rau_xao_lagim
+suon_nuong
+thit_kho_khong_trung
+thit_kho_trung
+trung_chien_khong_thit
+trung_chien_thit_xay

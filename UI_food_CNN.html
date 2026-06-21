@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ thống Nhận diện & Tính tiền | Food Tray Detection</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-app: #f0f2f5;
+            --bg-white: #ffffff;
+            --bg-row-alt: #f8f9fc;
+            --bg-header-table: #e8edf5;
+            --blue-primary: #1565c0;
+            --blue-mid:     #1976d2;
+            --blue-light:   #e3eaf6;
+            --blue-xlight:  #f0f4fb;
+            --green:        #2e7d32;
+            --green-light:  #e8f5e9;
+            --red:          #c62828;
+            --red-light:    #ffebee;
+            --orange:       #e65100;
+            --orange-light: #fff3e0;
+            --text-dark:    #1a1f2e;
+            --text-mid:     #3d4a60;
+            --text-light:   #6b7a94;
+            --text-xlight:  #9eaabf;
+            --border:       #d4dae6;
+            --border-light: #e8ecf2;
+            --shadow-sm:    0 1px 3px rgba(21,101,192,0.08);
+            --shadow-md:    0 3px 10px rgba(21,101,192,0.12);
+            --radius-sm: 4px;
+            --radius-md: 8px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg-app);
+            color: var(--text-dark);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            font-size: 13px;
+        }
+
+        .header {
+            background: var(--blue-primary);
+            color: white;
+            padding: 0 1.25rem;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(21,101,192,0.3);
+            z-index: 100;
+            flex-shrink: 0;
+        }
+        .header .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 0.95rem;
+            font-weight: 700;
+        }
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            background: rgba(255,255,255,0.15);
+            padding: 0.3rem 0.85rem;
+            border-radius: 2rem;
+            font-size: 0.78rem;
+        }
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #ef9a9a;
+            animation: pulse 2s infinite;
+        }
+        .status-dot.active { background: #a5d6a7; }
+        .status-dot.processing { background: #ffe082; animation: pulse 0.8s infinite; }
+        @keyframes pulse {
+            0%,100% { opacity: 1; }
+            50%      { opacity: 0.35; }
+        }
+
+        .dashboard {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            padding: 0.75rem;
+            gap: 0.75rem;
+        }
+
+        .video-panel {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            min-width: 0;
+        }
+
+        .controls-bar {
+            background: var(--bg-white);
+            padding: 0.6rem 0.85rem;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: var(--shadow-sm);
+        }
+        .controls-bar select {
+            flex: 2;
+            min-width: 160px;
+            background: var(--bg-white);
+            color: var(--text-dark);
+            border: 1px solid var(--border);
+            padding: 0.45rem 0.75rem;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+        }
+        .btn-ctrl {
+            background: var(--bg-white);
+            color: var(--text-mid);
+            border: 1px solid var(--border);
+            padding: 0.45rem 0.9rem;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            transition: all 0.15s;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+        .btn-ctrl:hover { background: var(--blue-xlight); border-color: var(--blue-mid); color: var(--blue-primary); }
+        .btn-ctrl.btn-primary { background: var(--blue-primary); color: white; border-color: var(--blue-primary); }
+        .btn-ctrl.btn-primary:hover { background: var(--blue-mid); }
+        .btn-ctrl.btn-stop { background: var(--red); color: white; border-color: var(--red); }
+        .btn-ctrl.btn-stop:hover { background: #b71c1c; }
+        .file-label {
+            background: var(--bg-white);
+            color: var(--text-mid);
+            border: 1px solid var(--border);
+            padding: 0.45rem 0.9rem;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 500;
+            transition: all 0.15s;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+        .file-label:hover { background: var(--blue-xlight); border-color: var(--blue-mid); color: var(--blue-primary); }
+        #fileInput { display: none; }
+
+        .video-container {
+            position: relative;
+            background: #1a1a2e;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            border: 1px solid var(--border);
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--shadow-md);
+            min-height: 300px;
+        }
+        #videoElement, #uploadedImage {
+            width: 100%; height: 100%;
+            object-fit: contain;
+            position: absolute; top: 0; left: 0;
+        }
+        #detectionCanvas {
+            position: absolute; top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none; z-index: 10;
+        }
+        .placeholder-text {
+            color: #6b7a94;
+            font-size: 0.9rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.75rem;
+            z-index: 5;
+        }
+        .placeholder-text i { font-size: 2.5rem; opacity: 0.3; }
+
+        .result-panel {
+            flex: 1.5;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            min-width: 390px;
+            overflow: hidden;
+        }
+        .panel-title {
+            background: var(--blue-primary);
+            color: white;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 0.45rem 0.85rem;
+            border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            text-transform: uppercase;
+        }
+        .detection-card {
+            background: var(--bg-white);
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+        }
+        .detection-table-wrapper { flex: 1; overflow-y: auto; }
+        .detection-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+        .detection-table thead tr {
+            background: var(--bg-header-table);
+            position: sticky;
+            top: 0;
+            z-index: 5;
+        }
+        .detection-table th {
+            color: var(--blue-primary);
+            padding: 0.5rem;
+            text-align: left;
+            font-weight: 600;
+            border-bottom: 2px solid var(--blue-primary);
+            font-size: 0.72rem;
+            text-transform: uppercase;
+        }
+        .detection-table td {
+            padding: 0.4rem 0.5rem;
+            border-bottom: 1px solid var(--border-light);
+            vertical-align: middle;
+        }
+        .detection-table tbody tr:nth-child(even) td { background: var(--bg-row-alt); }
+        .detection-table tbody tr:hover td { background: var(--blue-xlight); }
+
+        .food-icon { font-size: 1rem; margin-right: 0.15rem; }
+        .food-name { font-weight: 600; }
+        .confidence-badge {
+            padding: 0.15rem 0.45rem;
+            border-radius: 3px;
+            font-size: 0.68rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .confidence-high { background: var(--green-light); color: var(--green); }
+        .confidence-medium { background: var(--orange-light); color: var(--orange); }
+        .confidence-low { background: var(--red-light); color: var(--red); }
+        .price-cell {
+            color: var(--blue-primary);
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .subtotal-cell {
+            color: var(--green);
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .quantity-input {
+            width: 46px;
+            background: var(--bg-white);
+            border: 1px solid var(--border);
+            color: var(--text-dark);
+            padding: 0.2rem 0.35rem;
+            border-radius: var(--radius-sm);
+            text-align: center;
+            font-weight: 700;
+            font-size: 0.78rem;
+            font-family: 'JetBrains Mono', monospace;
+            outline: none;
+        }
+        .btn-remove {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--red);
+            cursor: pointer;
+            font-size: 0.78rem;
+            padding: 0.2rem 0.45rem;
+            border-radius: var(--radius-sm);
+        }
+        .btn-remove:hover { background: var(--red-light); }
+        .note-cell {
+            font-size: 0.68rem;
+            color: var(--orange);
+            font-style: italic;
+            max-width: 110px;
+        }
+        .empty-state {
+            text-align: center;
+            color: var(--text-xlight);
+            padding: 2.5rem 1rem;
+        }
+        .empty-state i { font-size: 1.8rem; opacity: 0.3; display: block; margin-bottom: 0.5rem; }
+
+        .billing-card {
+            background: var(--bg-white);
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+        .bill-body { padding: 0.65rem 0.85rem; }
+        .bill-items {
+            display: flex;
+            flex-direction: column;
+            font-size: 0.78rem;
+            max-height: 110px;
+            overflow-y: auto;
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-sm);
+        }
+        .bill-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.3rem 0.65rem;
+            border-bottom: 1px solid var(--border-light);
+        }
+        .bill-row:last-child { border-bottom: none; }
+        .bill-row .item-amount {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            color: var(--blue-primary);
+        }
+        .bill-total-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--blue-primary);
+            color: white;
+            padding: 0.6rem 0.85rem;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+        .bill-total-row .total-amount {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.05rem;
+        }
+        .bill-actions {
+            display: flex;
+            gap: 0.5rem;
+            padding: 0.65rem 0.85rem;
+            border-top: 1px solid var(--border-light);
+            background: var(--bg-row-alt);
+        }
+        .btn-payment {
+            flex: 1;
+            background: var(--green);
+            color: white;
+            border: none;
+            padding: 0.6rem;
+            border-radius: var(--radius-sm);
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+        }
+        .btn-payment:hover { background: #1b5e20; }
+        .btn-reset {
+            background: var(--bg-white);
+            color: var(--text-mid);
+            border: 1px solid var(--border);
+            padding: 0.6rem 1rem;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-size: 0.78rem;
+            font-family: 'Inter', sans-serif;
+        }
+        .btn-reset:hover { background: var(--red-light); color: var(--red); border-color: var(--red); }
+
+        .log-card {
+            background: var(--bg-white);
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border);
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+        }
+        .log-area {
+            padding: 0.45rem 0.85rem;
+            font-size: 0.7rem;
+            color: var(--text-light);
+            max-height: 72px;
+            overflow-y: auto;
+            background: #fafbfd;
+        }
+        .log-entry { display: flex; gap: 0.4rem; align-items: baseline; line-height: 1.5; }
+        .log-time { color: var(--text-xlight); font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; }
+        .log-highlight { color: var(--blue-primary); font-weight: 600; }
+        .log-error { color: var(--red); font-weight: 600; }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <div class="logo">
+            <i class="fas fa-utensils"></i>
+            <span>Nhận diện & Tính tiền</span>
+        </div>
+        <div class="status-badge">
+            <span class="status-dot" id="statusDot"></span>
+            <span id="statusText">Sẵn sàng</span>
+        </div>
+    </header>
+
+    <main class="dashboard">
+        <section class="video-panel">
+            <div class="controls-bar">
+                <select id="cameraSelect">
+                    <option value="">-- Đang tải danh sách camera... --</option>
+                </select>
+                <button id="startCameraBtn" class="btn-ctrl btn-primary">
+                    <i class="fas fa-play"></i> Bật camera
+                </button>
+                <button id="stopCameraBtn" class="btn-ctrl btn-stop" disabled>
+                    <i class="fas fa-stop"></i> Tắt
+                </button>
+                <select id="orientationSelect" style="flex: 1; min-width: 155px; font-weight: 500; border-color: var(--blue-mid); padding: 0.45rem 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                    <option value="auto">↕️ Chiều khay: Tự động</option>
+                    <option value="normal">🔼 Bình thường (3 ô trên)</option>
+                    <option value="rotated">🔽 Xoay ngược (3 ô dưới)</option>
+                </select>
+                <button id="detectBtn" class="btn-ctrl btn-primary" style="background-color:#4CAF50; border-color:#4CAF50;">
+                    <i class="fas fa-search"></i> Nhận diện ô
+                </button>
+                <label for="fileInput" class="file-label">
+                    <i class="fas fa-image"></i> Tải ảnh khay
+                </label>
+                <input type="file" id="fileInput" accept="image/*">
+                <button id="clearFileBtn" class="btn-ctrl">
+                    <i class="fas fa-times"></i> Xóa ảnh
+                </button>
+                <button id="toggleAdjustBtn" class="btn-ctrl" style="border-color: var(--orange); font-weight: 600; color: var(--orange);">
+                    <i class="fas fa-sliders-h"></i> Căn chỉnh ô
+                </button>
+            </div>
+            
+            <div id="adjustControlsBar" class="controls-bar" style="margin-top: 0.5rem; justify-content: flex-start; gap: 0.5rem; background: var(--bg-row-alt); border-color: var(--blue-light); display: none;">
+                <span style="font-weight: 700; font-size: 0.8rem; color: var(--blue-primary); display: inline-flex; align-items: center; gap: 0.25rem;">
+                    <i class="fas fa-sliders-h"></i> Căn chỉnh ô:
+                </span>
+                <select id="adjustBoxSelect" style="flex: none; width: 130px; padding: 0.4rem 0.5rem; font-size: 0.78rem; border-color: var(--blue-mid);">
+                    <option value="Top-Left">Top-Left</option>
+                    <option value="Top-Center">Top-Center</option>
+                    <option value="Top-Right">Top-Right</option>
+                    <option value="Bottom-Left">Bottom-Left</option>
+                    <option value="Bottom-Right">Bottom-Right</option>
+                </select>
+                
+                <div style="display: inline-flex; gap: 0.2rem; align-items: center; border-left: 1px solid var(--border); padding-left: 0.5rem;">
+                    <span style="font-size: 0.72rem; color: var(--text-mid); font-weight: 500;">Di chuyển:</span>
+                    <button class="btn-ctrl" style="padding: 0.35rem 0.55rem;" onclick="window.adjustSingleBox('y', -4)" title="Lên"><i class="fas fa-arrow-up"></i></button>
+                    <button class="btn-ctrl" style="padding: 0.35rem 0.55rem;" onclick="window.adjustSingleBox('y', 4)" title="Xuống"><i class="fas fa-arrow-down"></i></button>
+                    <button class="btn-ctrl" style="padding: 0.35rem 0.55rem;" onclick="window.adjustSingleBox('x', -4)" title="Sang trái"><i class="fas fa-arrow-left"></i></button>
+                    <button class="btn-ctrl" style="padding: 0.35rem 0.55rem;" onclick="window.adjustSingleBox('x', 4)" title="Sang phải"><i class="fas fa-arrow-right"></i></button>
+                </div>
+                
+                <div style="display: inline-flex; gap: 0.2rem; align-items: center; border-left: 1px solid var(--border); padding-left: 0.5rem;">
+                    <span style="font-size: 0.72rem; color: var(--text-mid); font-weight: 500;">Kích thước:</span>
+                    <button class="btn-ctrl" style="padding: 0.35rem 0.55rem;" onclick="window.adjustSingleBox('h', 4)" title="Tăng chiều cao"><i class="fas fa-arrows-alt-v"></i> +</button>
+                    <button class="btn-ctrl" style="padding: 0.35rem 0.55rem;" onclick="window.adjustSingleBox('h', -4)" title="Giảm chiều cao"><i class="fas fa-arrows-alt-v"></i> -</button>
+                    <button class="btn-ctrl" style="padding: 0.35rem 0.55rem;" onclick="window.adjustSingleBox('w', 4)" title="Tăng chiều rộng"><i class="fas fa-arrows-alt-h"></i> +</button>
+                    <button class="btn-ctrl" style="padding: 0.35rem 0.55rem;" onclick="window.adjustSingleBox('w', -4)" title="Giảm chiều rộng"><i class="fas fa-arrows-alt-h"></i> -</button>
+                </div>
+
+                <button class="btn-ctrl" style="margin-left: auto; color: var(--orange); font-size: 0.75rem; border-color: var(--orange-light);" onclick="window.resetSingleBox()" title="Khôi phục ô này về mặc định">
+                    <i class="fas fa-undo-alt"></i> Reset ô
+                </button>
+                <button class="btn-ctrl" style="color: var(--red); font-size: 0.75rem; font-weight: 600; border-color: var(--red-light);" onclick="window.resetAllCustomCoords()" title="Khôi phục toàn bộ khay về mặc định">
+                    <i class="fas fa-trash-alt"></i> Reset tất cả
+                </button>
+            </div>
+            
+
+            
+
+            <div class="video-container" id="videoContainer">
+                <video id="videoElement" autoplay playsinline muted style="display: none;"></video>
+                <img id="uploadedImage" style="display: none;" alt="Uploaded Food Tray">
+                <canvas id="detectionCanvas"></canvas>
+                <div class="placeholder-text" id="placeholder">
+                    <i class="fas fa-camera-retro"></i>
+                    <span>Nhấn "Bật camera" để bắt đầu</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="result-panel">
+            <div class="detection-card">
+                <div class="panel-title"><i class="fas fa-list-check"></i> Món ăn được nhận diện</div>
+                <div class="detection-table-wrapper">
+                    <table class="detection-table">
+                        <thead>
+                            <tr>
+                                <th style="width:4%">#</th>
+                                <th style="width:23%">Tên món</th>
+                                <th style="width:11%">Độ TC</th>
+                                <th style="width:14%">Đơn giá</th>
+                                <th style="width:8%">SL</th>
+                                <th style="width:13%">T.tiền</th>
+                                <th style="width:18%">Ghi chú</th>
+                                <th style="width:9%"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="detectionTableBody">
+                            <tr><td colspan="8"><div class="empty-state"><i class="fas fa-inbox"></i>Chưa có dữ liệu</div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="billing-card">
+                <div class="panel-title"><i class="fas fa-receipt"></i> Hóa đơn thanh toán</div>
+                <div class="bill-body">
+                    <div class="bill-items" id="billItems">
+                        <div class="bill-row" style="color:var(--text-xlight);justify-content:center;">Chưa có món nào</div>
+                    </div>
+                </div>
+                <div class="bill-total-row">
+                    <span><i class="fas fa-coins" style="margin-right:0.4rem;"></i>TỔNG CỘNG</span>
+                    <span class="total-amount" id="totalAmount">0 ₫</span>
+                </div>
+                <div class="bill-actions">
+                    <button class="btn-payment" id="btnPayment"><i class="fas fa-cash-register"></i> Thanh toán</button>
+                    <button class="btn-reset" id="btnReset"><i class="fas fa-redo"></i> Reset</button>
+                </div>
+            </div>
+
+            <div class="log-card">
+                <div class="panel-title" style="border-radius:0;font-size:0.7rem;padding:0.3rem 0.85rem;">
+                    <i class="fas fa-terminal"></i> Nhật ký
+                </div>
+                <div class="log-area" id="logArea">
+                    <div class="log-entry"><span class="log-time">[System]</span><span>Sẵn sàng. Nhấn "Bật camera" để bắt đầu.</span></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        (function() {
+                        // Các phần tử giao diện hiển thị trên trang
+            const videoElement = document.getElementById('videoElement');
+            const uploadedImage = document.getElementById('uploadedImage');
+            const canvas = document.getElementById('detectionCanvas');
+            const ctx = canvas.getContext('2d');
+            const placeholder = document.getElementById('placeholder');
+            const videoContainer = document.getElementById('videoContainer');
+            const cameraSelect = document.getElementById('cameraSelect');
+            const startBtn = document.getElementById('startCameraBtn');
+            const stopBtn = document.getElementById('stopCameraBtn');
+            const orientationSelect = document.getElementById('orientationSelect');
+            const fileInput = document.getElementById('fileInput');
+            const clearFileBtn = document.getElementById('clearFileBtn');
+            const detectionTableBody = document.getElementById('detectionTableBody');
+            const billItemsDiv = document.getElementById('billItems');
+            const totalAmountSpan = document.getElementById('totalAmount');
+            const logArea = document.getElementById('logArea');
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+            const btnPayment = document.getElementById('btnPayment');
+            const btnReset = document.getElementById('btnReset');
+
+                        // Danh sách thực đơn món ăn và đơn giá
+                                    const MENU = [
+                { stt: 0,  name: 'Cơm trắng',              price: 10000, icon: '🍚', note: 'Một giá tiền nhiều hay ít' },
+                { stt: 1,  name: 'Đậu hũ sốt cà',          price: 25000, icon: '🧈', note: '' },
+                { stt: 2,  name: 'Cá hú kho',              price: 30000, icon: '🐟', note: '' },
+                { stt: 3,  name: 'Thịt kho trứng',         price: 30000, icon: '🥚', note: 'Một trứng, thêm 1 trứng + 6.000 đồng' },
+                { stt: 4,  name: 'Thịt kho',               price: 25000, icon: '🥩', note: 'Không có trứng' },
+                { stt: 5,  name: 'Canh chua có cá',        price: 25000, icon: '🍲', note: '' },
+                { stt: 6,  name: 'Canh chua không cá',     price: 10000, icon: '🥣', note: '' },
+                { stt: 7,  name: 'Sườn nướng',             price: 30000, icon: '🍖', note: '' },
+                { stt: 8,  name: 'Canh rau',               price: 7000,  icon: '🥬', note: 'Cải hay muống' },
+                { stt: 9,  name: 'Rau xào',                price: 10000, icon: '🥗', note: 'Lagim/củ sắn/đậu que/đậu đũa' },
+                { stt: 10, name: 'Trứng chiên',            price: 25000, icon: '🍳', note: 'Trứng chiên thịt' }
+            ];
+            const MENU_MAP = {};
+            MENU.forEach(item => { MENU_MAP[item.name] = item; });
+
+            let currentStream = null;
+            let currentMode = 'idle';
+            let animationFrameId = null;
+            let uploadedFileURL = null;
+            let detectedItems = [];
+
+                        // Thiết lập tọa độ mặc định cho khay thức ăn
+            let activeOrientation = 'normal'; // normal' hoặc 'rotated'
+            let selectedOrientationMode = 'auto'; // auto', 'normal', 'rotated'
+
+            const offsetX = 0;
+            const offsetY = 0;
+
+            const DEFAULT_TRAY_COORDS = {
+                normal: {
+                    'Top-Left':      { name: 'Khung nhận diện', x: 192, y: 59,  w: 177, h: 177, type: 'small' },
+                    'Top-Center':    { name: 'Khung nhận diện', x: 387, y: 59,  w: 177, h: 177, type: 'small' },
+                    'Top-Right':     { name: 'Khung nhận diện', x: 587, y: 59,  w: 177, h: 177, type: 'small' },
+                    'Bottom-Left':   { name: 'Khung nhận diện', x: 192, y: 280, w: 207, h: 216, type: 'medium' },
+                    'Bottom-Right':  { name: 'Khung nhận diện', x: 487, y: 280, w: 277, h: 216, type: 'large' }
+                },
+                rotated: {
+                    'Top-Left':      { name: 'Khung nhận diện', x: 192, y: 59,  w: 277, h: 216, type: 'large' },
+                    'Top-Right':     { name: 'Khung nhận diện', x: 557, y: 59,  w: 207, h: 216, type: 'medium' },
+                    'Bottom-Left':   { name: 'Khung nhận diện', x: 192, y: 345, w: 177, h: 177, type: 'small' },
+                    'Bottom-Center': { name: 'Khung nhận diện', x: 392, y: 345, w: 177, h: 177, type: 'small' },
+                    'Bottom-Right':  { name: 'Khung nhận diện', x: 587, y: 345, w: 177, h: 177, type: 'small' }
+                }
+            };
+
+            let TRAY_COORDS = JSON.parse(JSON.stringify(DEFAULT_TRAY_COORDS));
+            try {
+                const saved = localStorage.getItem('tray_coords_custom_v2');
+                if (saved) {
+                    TRAY_COORDS = JSON.parse(saved);
+                }
+            } catch (e) {
+                console.error("Lỗi đọc tray_coords_custom_v2:", e);
+            }
+
+            function updateAdjustBoxSelectOptions() {
+                const select = document.getElementById('adjustBoxSelect');
+                if (!select) return;
+                const prevVal = select.value;
+                select.innerHTML = '';
+                const activeCoords = TRAY_COORDS[activeOrientation];
+                if (!activeCoords) return;
+                for (const key of Object.keys(activeCoords)) {
+                    const opt = document.createElement('option');
+                    opt.value = key;
+                    opt.textContent = key;
+                    select.appendChild(opt);
+                }
+                if (activeCoords[prevVal]) {
+                    select.value = prevVal;
+                } else {
+                    select.selectedIndex = 0;
+                }
+            }
+            updateAdjustBoxSelectOptions();
+
+            window.adjustSingleBox = function(param, delta) {
+                const select = document.getElementById('adjustBoxSelect');
+                if (!select) return;
+                const boxKey = select.value;
+                const activeCoords = TRAY_COORDS[activeOrientation];
+                if (!activeCoords || !activeCoords[boxKey]) return;
+                
+                activeCoords[boxKey][param] += delta;
+                localStorage.setItem('tray_coords_custom_v2', JSON.stringify(TRAY_COORDS));
+                addLog(`⚙️ Căn chỉnh [${boxKey}]: ${param.toUpperCase()} ${delta > 0 ? '+' : ''}${delta}px (Hiện tại: ${activeCoords[boxKey][param]}px)`);
+            };
+
+            window.resetSingleBox = function() {
+                const select = document.getElementById('adjustBoxSelect');
+                if (!select) return;
+                const boxKey = select.value;
+                
+                const activeCoords = TRAY_COORDS[activeOrientation];
+                const defaultActiveCoords = DEFAULT_TRAY_COORDS[activeOrientation];
+                if (!activeCoords || !defaultActiveCoords || !activeCoords[boxKey]) return;
+                
+                activeCoords[boxKey].x = defaultActiveCoords[boxKey].x;
+                activeCoords[boxKey].y = defaultActiveCoords[boxKey].y;
+                activeCoords[boxKey].w = defaultActiveCoords[boxKey].w;
+                activeCoords[boxKey].h = defaultActiveCoords[boxKey].h;
+                
+                localStorage.setItem('tray_coords_custom_v2', JSON.stringify(TRAY_COORDS));
+                addLog(`🔄 Reset ô [${boxKey}] về mặc định.`);
+            };
+
+            window.resetAllCustomCoords = function() {
+                if (confirm("🔄 Bạn muốn khôi phục toàn bộ khung khay về mặc định gốc?")) {
+                    TRAY_COORDS = JSON.parse(JSON.stringify(DEFAULT_TRAY_COORDS));
+                    localStorage.removeItem('tray_coords_custom_v2');
+                    addLog("🔄 Đã khôi phục toàn bộ tọa độ khay về mặc định gốc.", "highlight");
+                    updateAdjustBoxSelectOptions();
+                }
+            };
+
+                        // Xử lý kéo thả và tinh chỉnh kích thước vùng chọn trên Canvas
+            let isDragging = false;
+            let draggedBoxKey = null;
+            let dragMode = null; // move' hoặc 'resize'
+            let dragStartMouse = { x: 0, y: 0 };
+            let dragStartBox = { x: 0, y: 0, w: 0, h: 0 };
+
+            canvas.addEventListener('mousedown', (e) => {
+                const adjustControlsBar = document.getElementById('adjustControlsBar');
+                const showGuides = adjustControlsBar && adjustControlsBar.style.display !== 'none';
+                if (!showGuides) return;
+
+                const rect = canvas.getBoundingClientRect();
+                const mx = e.clientX - rect.left;
+                const my = e.clientY - rect.top;
+
+                const activeCoords = TRAY_COORDS[activeOrientation];
+                if (!activeCoords) return;
+
+                // Kiểm tra kéo giãn góc dưới-phải trước
+                for (const [key, coord] of Object.entries(activeCoords)) {
+                    const cc = getCanvasCoords(coord.x, coord.y, coord.w, coord.h);
+                    const cornerDist = Math.hypot(mx - (cc.x + cc.w), my - (cc.y + cc.h));
+                    if (cornerDist < 15) {
+                        isDragging = true;
+                        draggedBoxKey = key;
+                        dragMode = 'resize';
+                        dragStartMouse = { x: mx, y: my };
+                        dragStartBox = { ...coord };
+                        
+                        const select = document.getElementById('adjustBoxSelect');
+                        if (select) select.value = key;
+                        
+                        canvas.style.cursor = 'nwse-resize';
+                        return;
+                    }
+                }
+
+                // Kiểm tra di chuyển toàn bộ ô
+                for (const [key, coord] of Object.entries(activeCoords)) {
+                    const cc = getCanvasCoords(coord.x, coord.y, coord.w, coord.h);
+                    if (mx >= cc.x && mx <= cc.x + cc.w && my >= cc.y && my <= cc.y + cc.h) {
+                        isDragging = true;
+                        draggedBoxKey = key;
+                        dragMode = 'move';
+                        dragStartMouse = { x: mx, y: my };
+                        dragStartBox = { ...coord };
+
+                        const select = document.getElementById('adjustBoxSelect');
+                        if (select) select.value = key;
+
+                        canvas.style.cursor = 'move';
+                        return;
+                    }
+                }
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                const adjustControlsBar = document.getElementById('adjustControlsBar');
+                const showGuides = adjustControlsBar && adjustControlsBar.style.display !== 'none';
+                if (!showGuides) return;
+
+                const rect = canvas.getBoundingClientRect();
+                const mx = e.clientX - rect.left;
+                const my = e.clientY - rect.top;
+
+                const activeCoords = TRAY_COORDS[activeOrientation];
+                if (!activeCoords) return;
+
+                if (isDragging && draggedBoxKey) {
+                    const currentCoord = activeCoords[draggedBoxKey];
+                    const dxCanvas = mx - dragStartMouse.x;
+                    const dyCanvas = my - dragStartMouse.y;
+
+                    let mediaW = 1024;
+                    let mediaH = 576;
+                    if (currentMode === 'camera' && videoElement.videoWidth) {
+                        mediaW = videoElement.videoWidth;
+                        mediaH = videoElement.videoHeight;
+                    } else if (currentMode === 'uploaded_image' && uploadedImage.naturalWidth) {
+                        mediaW = uploadedImage.naturalWidth;
+                        mediaH = uploadedImage.naturalHeight;
+                    }
+
+                    const canvasW = canvas.width;
+                    const canvasH = canvas.height;
+                    const mediaRatio = mediaW / mediaH;
+                    const canvasRatio = canvasW / canvasH;
+
+                    let renderW, renderH;
+                    if (canvasRatio > mediaRatio) {
+                        renderH = canvasH;
+                        renderW = canvasH * mediaRatio;
+                    } else {
+                        renderW = canvasW;
+                        renderH = canvasW / mediaRatio;
+                    }
+
+                    const dxNorm = (dxCanvas / renderW) * 1024;
+                    const dyNorm = (dyCanvas / renderH) * 576;
+
+                    if (dragMode === 'move') {
+                        currentCoord.x = Math.max(0, Math.min(1024 - dragStartBox.w, Math.round(dragStartBox.x + dxNorm)));
+                        currentCoord.y = Math.max(0, Math.min(576 - dragStartBox.h, Math.round(dragStartBox.y + dyNorm)));
+                    } else if (dragMode === 'resize') {
+                        currentCoord.w = Math.max(30, Math.min(1024 - dragStartBox.x, Math.round(dragStartBox.w + dxNorm)));
+                        currentCoord.h = Math.max(30, Math.min(576 - dragStartBox.y, Math.round(dragStartBox.h + dyNorm)));
+                    }
+
+                    localStorage.setItem('tray_coords_custom_v2', JSON.stringify(TRAY_COORDS));
+                } else {
+                    // Cập nhật biểu tượng trỏ chuột khi di chuyển qua các ô
+                    let foundCursor = 'default';
+                    for (const [key, coord] of Object.entries(activeCoords)) {
+                        const cc = getCanvasCoords(coord.x, coord.y, coord.w, coord.h);
+                        const cornerDist = Math.hypot(mx - (cc.x + cc.w), my - (cc.y + cc.h));
+                        if (cornerDist < 15) {
+                            foundCursor = 'nwse-resize';
+                            break;
+                        }
+                        if (mx >= cc.x && mx <= cc.x + cc.w && my >= cc.y && my <= cc.y + cc.h) {
+                            foundCursor = 'move';
+                        }
+                    }
+                    canvas.style.cursor = foundCursor;
+                }
+            });
+
+            const stopDragging = () => {
+                if (isDragging) {
+                    isDragging = false;
+                    draggedBoxKey = null;
+                    dragMode = null;
+                    canvas.style.cursor = 'default';
+                    addLog(`💾 Đã lưu tọa độ căn chỉnh mới kéo thả vào bộ nhớ.`);
+                }
+            };
+
+            canvas.addEventListener('mouseup', stopDragging);
+            canvas.addEventListener('mouseleave', stopDragging);
+
+                        // Các hàm bổ trợ ghi nhận nhật ký và trạng thái
+            function addLog(msg, type = 'info') {
+                const now = new Date();
+                const time = now.toLocaleTimeString('vi-VN', { hour12: false });
+                const div = document.createElement('div');
+                div.className = 'log-entry';
+                const cls = type === 'highlight' ? 'log-highlight' : type === 'error' ? 'log-error' : '';
+                div.innerHTML = `<span class="log-time">[${time}]</span> <span class="${cls}">${msg}</span>`;
+                logArea.appendChild(div);
+                logArea.scrollTop = logArea.scrollHeight;
+                if (logArea.children.length > 30) logArea.firstChild.remove();
+            }
+
+            function updateStatus(state, text) {
+                statusDot.className = 'status-dot' + (state === 'active' ? ' active' : state === 'processing' ? ' processing' : '');
+                statusText.textContent = text;
+            }
+
+                        // Khởi tạo danh sách các camera khả dụng
+            async function initCameraList() {
+                try {
+                    const devices = await navigator.mediaDevices.enumerateDevices();
+                    const videoInputs = devices.filter(d => d.kind === 'videoinput');
+                    cameraSelect.innerHTML = '';
+                    if (videoInputs.length === 0) {
+                        cameraSelect.innerHTML = '<option value="">-- Không tìm thấy camera --</option>';
+                        return;
+                    }
+                    videoInputs.forEach((d, i) => {
+                        const opt = document.createElement('option');
+                        opt.value = d.deviceId;
+                        opt.textContent = d.label || `Camera ${i+1}`;
+                        cameraSelect.appendChild(opt);
+                    });
+                    cameraSelect.selectedIndex = 0;
+                } catch (e) {
+                    cameraSelect.innerHTML = '<option value="">-- Lỗi tải danh sách --</option>';
+                }
+            }
+            initCameraList();
+
+                        // Điều khiển camera và luồng dữ liệu video
+            async function startCamera() {
+                stopAllMedia();
+                clearUploadedFile();
+                resetAll();
+
+                const deviceId = cameraSelect.value;
+                const constraints = deviceId && deviceId !== ''
+                    ? { video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } } }
+                    : { video: { width: { ideal: 1280 }, height: { ideal: 720 } } };
+
+                try {
+                    addLog('📷 Đang yêu cầu quyền camera...', 'highlight');
+                    updateStatus('processing', 'Đang xin quyền...');
+
+                    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                    currentStream = stream;
+                    videoElement.srcObject = stream;
+                    videoElement.style.display = 'block';
+                    uploadedImage.style.display = 'none';
+                    placeholder.style.display = 'none';
+                    currentMode = 'camera';
+
+                    addLog('✅ Camera đã sẵn sàng!', 'highlight');
+                    updateStatus('active', 'Camera hoạt động');
+                    stopBtn.disabled = false;
+
+                    // Refresh danh sách camera với label đầy đủ
+                    const devices = await navigator.mediaDevices.enumerateDevices();
+                    const inputs = devices.filter(d => d.kind === 'videoinput');
+                    cameraSelect.innerHTML = '';
+                    inputs.forEach((d, i) => {
+                        const opt = document.createElement('option');
+                        opt.value = d.deviceId;
+                        opt.textContent = d.label || `Camera ${i+1}`;
+                        cameraSelect.appendChild(opt);
+                    });
+
+                    videoElement.onloadedmetadata = () => {
+                        resizeCanvas();
+                        startDrawingLoop();
+                    };
+
+                } catch (error) {
+                    addLog(`❌ Lỗi: ${error.message}`, 'error');
+                    updateStatus('idle', 'Lỗi camera');
+                    stopBtn.disabled = true;
+
+                    if (error.name === 'NotAllowedError') {
+                        addLog('🚫 QUYỀN BỊ TỪ CHỐI - Cần chạy qua localhost!', 'error');
+                        addLog('💡 Dùng Live Server trong VS Code hoặc Python HTTP Server', 'error');
+                    }
+                }
+            }
+
+            function stopCamera() {
+                if (currentStream) {
+                    currentStream.getTracks().forEach(t => t.stop());
+                    currentStream = null;
+                    videoElement.srcObject = null;
+                    videoElement.style.display = 'none';
+                }
+                stopDrawingLoop();
+                clearCanvas();
+                stopBtn.disabled = true;
+                if (currentMode !== 'uploaded_image') {
+                    placeholder.style.display = 'flex';
+                    currentMode = 'idle';
+                    updateStatus('idle', 'Sẵn sàng');
+                }
+            }
+
+            function stopAllMedia() { stopCamera(); }
+
+                        // Xử lý tải tập tin hình ảnh cục bộ
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                stopAllMedia();
+                clearCanvas();
+                resetAll();
+                if (uploadedFileURL) URL.revokeObjectURL(uploadedFileURL);
+                uploadedFileURL = URL.createObjectURL(file);
+                addLog(`📁 ${file.name}`, 'highlight');
+                uploadedImage.src = uploadedFileURL;
+                uploadedImage.style.display = 'block';
+                videoElement.style.display = 'none';
+                placeholder.style.display = 'none';
+                currentMode = 'uploaded_image';
+                uploadedImage.onload = () => {
+                    resizeCanvas();
+                    detectOrientation(true); // Ép chạy phát hiện chiều khay ngay khi nạp ảnh
+                    startDrawingLoop();
+                };
+            });
+
+            function clearUploadedFile() {
+                if (uploadedFileURL) { URL.revokeObjectURL(uploadedFileURL); uploadedFileURL = null; }
+                uploadedImage.src = '';
+                uploadedImage.style.display = 'none';
+                fileInput.value = '';
+                if (currentMode === 'uploaded_image') {
+                    stopDrawingLoop();
+                    clearCanvas();
+                    currentMode = 'idle';
+                    placeholder.style.display = 'flex';
+                    updateStatus('idle', 'Sẵn sàng');
+                }
+            }
+            clearFileBtn.addEventListener('click', clearUploadedFile);
+
+                        // Luồng xử lý nhận diện và phân loại món ăn
+            
+            // KẾT NỐI API BACKEND ---
+            const detectBtn = document.getElementById('detectBtn');
+            if(detectBtn) {
+                detectBtn.addEventListener('click', () => {
+                    if (currentMode === 'idle') return alert('Vui lòng bật camera hoặc tải ảnh lên trước!');
+                    startDetectionPipeline();
+                });
+            }
+
+            async function startDetectionPipeline() {
+                stopDrawingLoop();
+                detectedItems = [];
+                updateStatus('processing', 'Đang phân tích Keras...');
+                addLog('🔍 Đang cắt 5 ô gửi lên Backend...', 'highlight');
+                
+                try {
+                    const activeCoords = TRAY_COORDS[activeOrientation];
+                    const imagesPayload = [];
+                    
+                    const sourceElement = (currentMode === 'camera') ? videoElement : uploadedImage;
+                    const mediaW = sourceElement.videoWidth || sourceElement.naturalWidth;
+                    const mediaH = sourceElement.videoHeight || sourceElement.naturalHeight;
+                    
+                    const tempCanvas = document.createElement('canvas');
+                    const tempCtx = tempCanvas.getContext('2d');
+                    
+                    for (const [key, coord] of Object.entries(activeCoords)) {
+                        const scaleX = mediaW / 1024;
+                        const scaleY = mediaH / 576;
+                        const cx = coord.x + offsetX;
+                        const cy = coord.y + offsetY;
+                        const sx = cx * scaleX;
+                        const sy = cy * scaleY;
+                        const sw = coord.w * scaleX;
+                        const sh = coord.h * scaleY;
+                        
+                        tempCanvas.width = sw;
+                        tempCanvas.height = sh;
+                        tempCtx.drawImage(sourceElement, sx, sy, sw, sh, 0, 0, sw, sh);
+                        
+                        imagesPayload.push({
+                            box_name: key,
+                            box_type: coord.type || 'small',
+                            image: tempCanvas.toDataURL('image/jpeg', 0.9)
+                        });
+                    }
+                    
+                    const response = await fetch('http://localhost:5000/predict', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ images: imagesPayload })
+                    });
+                    
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.error || 'Lỗi server');
+                    
+                    const mappedResults = [];
+                    data.results.forEach(r => {
+                        console.log("Dự đoán gốc:", r.class_name, r.confidence);
+                        if (r.class_name === 'khong_co_mon' || r.class_name === 'error' || r.confidence < 0.1) return;
+                        
+                        let menuName = '';
+                        let cn = r.class_name.toLowerCase();
+                        if (cn === 'ca_hu_kho') menuName = 'Cá hú kho';
+                        else if (cn === 'canh_cai' || cn === 'canh_muong') menuName = 'Canh rau';
+                        else if (cn === 'canh_chua') menuName = 'Canh chua có cá';
+                        else if (cn === 'canh_chua_khong_ca') menuName = 'Canh chua không cá';
+                        else if (cn === 'com_trang') menuName = 'Cơm trắng';
+                        else if (cn === 'dau_dua_xao_luoc' || cn === 'dau_que' || cn === 'rau_xao_cu_san' || cn === 'rau_xao_lagim') menuName = 'Rau xào';
+                        else if (cn === 'dau_hu_sot_ca') menuName = 'Đậu hũ sốt cà';
+                        else if (cn === 'suon_nuong') menuName = 'Sườn nướng';
+                        else if (cn === 'thit_kho_trung') menuName = 'Thịt kho trứng';
+                        else if (cn === 'thit_kho_khong_trung') menuName = 'Thịt kho';
+                        else if (cn === 'trung_chien_khong_thit' || cn === 'trung_chien_thit_xay') menuName = 'Trứng chiên';
+                        else menuName = r.class_name;
+                        
+                        const originalBox = activeCoords[r.box];
+                        mappedResults.push({
+                            name: menuName,
+                            confidence: r.confidence,
+                            bbox: originalBox ? { x: originalBox.x + offsetX, y: originalBox.y + offsetY, w: originalBox.w, h: originalBox.h } : null
+                        });
+                    });
+                    
+                    addLog(`✅ Tìm thấy ${mappedResults.length} món.`, 'highlight');
+                    processResults(mappedResults);
+                    updateDetectionTable();
+                    updateBillingDisplay();
+                    updateStatus('active', 'Hoàn tất');
+                    startDrawingLoop();
+
+                } catch (error) {
+                    addLog(`❌ Lỗi nhận diện: ${error.message}`, 'error');
+                    updateStatus('active', 'Lỗi API');
+                    startDrawingLoop();
+                }
+            }
+
+
+            function processResults(results) {
+                results.forEach(r => {
+                    const item = MENU_MAP[r.name];
+                    if (!item) return;
+                    
+                    let finalPrice = item.price;
+                    let note = item.note;
+                    let detailInfo = null;
+                    let quantity = 1;
+
+                    detectedItems.push({
+                        ...item, confidence: r.confidence, bbox: r.bbox, quantity: quantity,
+                        detailInfo: detailInfo, finalPrice: finalPrice, note: note
+                    });
+                });
+            }
+
+
+                        // Quản lý bản vẽ lưới định vị và phân tích hướng khay
+            // Hàm chuyển đổi tọa độ từ 1024x576 sang tọa độ Canvas thực tế (giữ tỷ lệ aspect ratio contain)
+            function getCanvasCoords(x, y, w, h) {
+                let mediaW = 1024;
+                let mediaH = 576;
+                if (currentMode === 'camera' && videoElement.videoWidth) {
+                    mediaW = videoElement.videoWidth;
+                    mediaH = videoElement.videoHeight;
+                } else if (currentMode === 'uploaded_image' && uploadedImage.naturalWidth) {
+                    mediaW = uploadedImage.naturalWidth;
+                    mediaH = uploadedImage.naturalHeight;
+                }
+
+                const canvasW = canvas.width;
+                const canvasH = canvas.height;
+
+                const mediaRatio = mediaW / mediaH;
+                const canvasRatio = canvasW / canvasH;
+
+                let renderW, renderH, offsetX, offsetY;
+                if (canvasRatio > mediaRatio) {
+                    renderH = canvasH;
+                    renderW = canvasH * mediaRatio;
+                    offsetX = (canvasW - renderW) / 2;
+                    offsetY = 0;
+                } else {
+                    renderW = canvasW;
+                    renderH = canvasW / mediaRatio;
+                    offsetX = 0;
+                    offsetY = (canvasH - renderH) / 2;
+                }
+
+                const normX = x / 1024;
+                const normY = y / 576;
+                const normW = w / 1024;
+                const normH = h / 576;
+
+                return {
+                    x: normX * renderW + offsetX,
+                    y: normY * renderH + offsetY,
+                    w: normW * renderW,
+                    h: normH * renderH
+                };
+            }
+
+            let lastOrientationCheckTime = 0;
+
+            // Tự động phân tích ảnh/video để nhận diện chiều khay (có throttle để tránh lag)
+            function detectOrientation(force = false) {
+                if (selectedOrientationMode !== 'auto') {
+                    activeOrientation = selectedOrientationMode;
+                    return;
+                }
+                
+                // Tránh tính toán liên tục trên mỗi frame gây giật lag (chờ ít nhất 1000ms trừ khi bị ép buộc)
+                const now = Date.now();
+                if (!force && (now - lastOrientationCheckTime < 1000)) {
+                    return;
+                }
+                lastOrientationCheckTime = now;
+                
+                try {
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = 1024;
+                    tempCanvas.height = 576;
+                    const tempCtx = tempCanvas.getContext('2d');
+                    
+                    if (currentMode === 'camera') {
+                        tempCtx.drawImage(videoElement, 0, 0, 1024, 576);
+                    } else if (currentMode === 'uploaded_image') {
+                        tempCtx.drawImage(uploadedImage, 0, 0, 1024, 576);
+                    } else {
+                        return;
+                    }
+                    
+                    const imgData = tempCtx.getImageData(0, 0, 1024, 576);
+                    const data = imgData.data;
+                    
+                    function getGray(x, y) {
+                        const idx = (y * 1024 + x) * 4;
+                        return (data[idx] + data[idx+1] + data[idx+2]) / 3;
+                    }
+                    
+                    // Tìm đỉnh Sobel Y (độ thay đổi pixel theo chiều đứng để phát hiện vách ngăn ngang)
+                    // Khoảng tìm kiếm vách ngăn: Bình thường Y: 180-240 vs Xoay ngược Y: 280-340
+                    let maxGradNormal = 0;
+                    for (let y = 180; y < 240; y++) {
+                        let rowSum = 0;
+                        for (let x = 180; x < 760; x += 2) {
+                            rowSum += Math.abs(getGray(x, y+1) - getGray(x, y));
+                        }
+                        if (rowSum > maxGradNormal) maxGradNormal = rowSum;
+                    }
+                    
+                    let maxGradRotated = 0;
+                    for (let y = 280; y < 340; y++) {
+                        let rowSum = 0;
+                        for (let x = 180; x < 760; x += 2) {
+                            rowSum += Math.abs(getGray(x, y+1) - getGray(x, y));
+                        }
+                        if (rowSum > maxGradRotated) maxGradRotated = rowSum;
+                    }
+                    
+                    const prevOrientation = activeOrientation;
+                    // Độ chênh lệch tối thiểu để quyết định chuyển đổi chiều khay
+                    if (maxGradNormal > maxGradRotated * 1.5) {
+                        activeOrientation = 'normal';
+                    } else if (maxGradRotated > maxGradNormal * 1.5) {
+                        activeOrientation = 'rotated';
+                    }
+                    
+                    if (prevOrientation !== activeOrientation) {
+                        addLog(`🔄 Hệ thống tự động phát hiện chiều khay: ${activeOrientation === 'normal' ? 'BÌNH THƯỜNG' : 'XOAY NGƯỢC 180°'}`, 'highlight');
+                        updateAdjustBoxSelectOptions();
+                    }
+                } catch (e) {
+                    console.error("Lỗi phân tích chiều khay:", e);
+                }
+            }
+
+            function resizeCanvas() {
+                const w = videoContainer.clientWidth;
+                const h = videoContainer.clientHeight;
+                if (canvas.width !== w || canvas.height !== h) {
+                    canvas.width = w;
+                    canvas.height = h;
+                }
+            }
+            function clearCanvas() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+            function stopDrawingLoop() {
+                if (animationFrameId) { cancelAnimationFrame(animationFrameId); animationFrameId = null; }
+            }
+
+            function startDrawingLoop() {
+                stopDrawingLoop();
+                function draw() {
+                    if (currentMode === 'idle') return;
+                    resizeCanvas();
+                    clearCanvas();
+
+                    // 1. Tự động kiểm tra chiều khay định kỳ khi camera phát hoặc ảnh tải lên
+                    if (selectedOrientationMode === 'auto') {
+                        detectOrientation();
+                    }
+
+                    // 2. Vẽ khung nét đứt làm khuôn (stencil guide) cho các ô khay trống (chỉ vẽ khi bảng điều khiển căn chỉnh hiển thị)
+                    const adjustControlsBar = document.getElementById('adjustControlsBar');
+                    const showGuides = adjustControlsBar && adjustControlsBar.style.display !== 'none';
+                    
+                    if (showGuides) {
+                        const activeCoords = TRAY_COORDS[activeOrientation];
+                        const select = document.getElementById('adjustBoxSelect');
+                        const selectedBoxKey = select ? select.value : '';
+                        
+                        ctx.save();
+                        for (const [key, coord] of Object.entries(activeCoords)) {
+                            const cc = getCanvasCoords(coord.x + offsetX, coord.y + offsetY, coord.w, coord.h);
+                            ctx.beginPath();
+                            
+                            // Nếu là ô đang được chọn để căn chỉnh, vẽ màu vàng nổi bật, nét liền
+                            if (key === selectedBoxKey) {
+                                ctx.strokeStyle = '#ffeb3b';
+                                ctx.lineWidth = 3;
+                                ctx.setLineDash([]);
+                            } else {
+                                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                                ctx.lineWidth = 1.5;
+                                ctx.setLineDash([6, 6]);
+                            }
+                            
+                            if (ctx.roundRect) {
+                                ctx.roundRect(cc.x, cc.y, cc.w, cc.h, 15);
+                                ctx.stroke();
+                            } else {
+                                ctx.strokeRect(cc.x, cc.y, cc.w, cc.h);
+                            }
+                            
+                            // Vẽ handle tròn để kéo giãn ở góc dưới-phải
+                            ctx.fillStyle = '#ffeb3b';
+                            ctx.beginPath();
+                            ctx.arc(cc.x + cc.w, cc.y + cc.h, 5, 0, 2 * Math.PI);
+                            ctx.fill();
+                            ctx.strokeStyle = '#fff';
+                            ctx.lineWidth = 1.5;
+                            ctx.stroke();
+
+                            // Nhãn phụ dưới góc ô
+                            ctx.font = key === selectedBoxKey ? 'bold 11px "Inter"' : '500 10px "Inter"';
+                            ctx.fillStyle = key === selectedBoxKey ? '#ffeb3b' : 'rgba(255, 255, 255, 0.55)';
+                            ctx.fillText(coord.name + (key === selectedBoxKey ? ' (Đang chỉnh)' : ''), cc.x + 8, cc.y + 18);
+                        }
+                        ctx.restore();
+                    }
+
+                    // 3. Vẽ bounding box cho các món ăn đã nhận diện (nếu có)
+                    detectedItems.forEach(item => {
+                        const b = item.bbox;
+                        if (!b) return;
+                        const cc = getCanvasCoords(b.x, b.y, b.w, b.h);
+                        ctx.strokeStyle = `hsl(${Math.min(item.confidence*100, 120)}, 70%, 50%)`;
+                        ctx.lineWidth = 2.5;
+                        
+                        ctx.beginPath();
+                        if (ctx.roundRect) {
+                            ctx.roundRect(cc.x, cc.y, cc.w, cc.h, 15);
+                            ctx.stroke();
+                        } else {
+                            ctx.strokeRect(cc.x, cc.y, cc.w, cc.h);
+                        }
+                        
+                        ctx.fillStyle = `hsla(${Math.min(item.confidence*100, 120)}, 70%, 45%, 0.9)`;
+                        const label = `${item.name} ${(item.confidence*100).toFixed(0)}%`;
+                        ctx.font = 'bold 11px Inter';
+                        const tw = ctx.measureText(label).width + 8;
+                        ctx.fillRect(cc.x, cc.y - 20, tw, 18);
+                        ctx.fillStyle = '#fff';
+                        ctx.fillText(label, cc.x + 4, cc.y - 6);
+                    });
+                    animationFrameId = requestAnimationFrame(draw);
+                }
+                draw();
+            }
+
+                        // Cập nhật hóa đơn và làm mới giao diện người dùng
+            function updateDetectionTable() {
+                if (detectedItems.length === 0) {
+                    detectionTableBody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><i class="fas fa-inbox"></i>Chưa có dữ liệu</div></td></tr>';
+                    return;
+                }
+                detectionTableBody.innerHTML = detectedItems.map((item, idx) => {
+                    const confClass = item.confidence >= 0.9 ? 'confidence-high' : item.confidence >= 0.8 ? 'confidence-medium' : 'confidence-low';
+                    const subtotal = item.finalPrice * item.quantity;
+                    const note = item.detailInfo
+                        ? `<span style="color:var(--orange);font-weight:600;">${item.detailInfo}</span>`
+                        : (item.note || '—');
+                    return `<tr>
+                        <td>${item.stt}</td>
+                        <td><span class="food-icon">${item.icon}</span><span class="food-name">${item.name}</span></td>
+                        <td><span class="confidence-badge ${confClass}">${(item.confidence*100).toFixed(0)}%</span></td>
+                        <td class="price-cell">${item.finalPrice.toLocaleString('vi-VN')} ₫</td>
+                        <td><input type="number" class="quantity-input" value="${item.quantity}" min="1" max="99" onchange="window.updateQty(${idx}, this.value)"></td>
+                        <td class="subtotal-cell">${subtotal.toLocaleString('vi-VN')} ₫</td>
+                        <td class="note-cell">${note}</td>
+                        <td><button class="btn-remove" onclick="window.removeItem(${idx})"><i class="fas fa-trash-alt"></i></button></td>
+                    </tr>`;
+                }).join('');
+            }
+
+            function updateBillingDisplay() {
+                if (detectedItems.length === 0) {
+                    billItemsDiv.innerHTML = '<div class="bill-row" style="color:var(--text-xlight);justify-content:center;">Chưa có món nào</div>';
+                    totalAmountSpan.textContent = '0 ₫';
+                    return;
+                }
+                const total = detectedItems.reduce((s, i) => s + i.finalPrice * i.quantity, 0);
+                billItemsDiv.innerHTML = detectedItems.map(i => `
+                    <div class="bill-row">
+                        <span>${i.icon} ${i.name} ×${i.quantity}</span>
+                        <span class="item-amount">${(i.finalPrice * i.quantity).toLocaleString('vi-VN')} ₫</span>
+                    </div>`).join('');
+                totalAmountSpan.textContent = `${total.toLocaleString('vi-VN')} ₫`;
+            }
+
+            function resetAll() {
+                detectedItems = [];
+                updateDetectionTable();
+                updateBillingDisplay();
+                stopDrawingLoop();
+                clearCanvas();
+            }
+
+            window.updateQty = function(idx, val) {
+                const qty = parseInt(val);
+                const validatedQty = isNaN(qty) || qty < 1 ? 1 : qty > 99 ? 99 : qty;
+                detectedItems[idx].quantity = validatedQty;
+                
+                const item = detectedItems[idx];
+                if (item.name === 'Thịt kho trứng') {
+                    const extra = (validatedQty - 1) * 6000;
+                    const total = 30000 + extra;
+                    item.finalPrice = total / validatedQty;
+                    item.detailInfo = `${validatedQty} trứng`;
+                    item.note = validatedQty > 1 ? `Thêm ${validatedQty-1} trứng +${extra.toLocaleString('vi-VN')}đ` : '1 trứng (cơ bản)';
+                }
+                
+                updateDetectionTable();
+                updateBillingDisplay();
+            };
+            window.removeItem = function(idx) {
+                detectedItems.splice(idx, 1);
+                updateDetectionTable();
+                updateBillingDisplay();
+            };
+
+                        // Xử lý sự kiện thanh toán và khôi phục giao diện
+            btnPayment.addEventListener('click', () => {
+                if (!detectedItems.length) return alert('⚠️ Chưa có món!');
+                const total = detectedItems.reduce((s, i) => s + i.finalPrice * i.quantity, 0);
+                const list = detectedItems.map(i => `${i.icon} ${i.name} x${i.quantity}: ${(i.finalPrice*i.quantity).toLocaleString('vi-VN')}đ`).join('\n');
+                if (confirm(`🧾 XÁC NHẬN THANH TOÁN\n\n${list}\n\n💰 TỔNG: ${total.toLocaleString('vi-VN')} VND`)) {
+                    addLog(`💳 Đã thanh toán ${total.toLocaleString('vi-VN')} VND`, 'highlight');
+                    setTimeout(() => { alert('✅ Thanh toán thành công!'); resetAll(); }, 300);
+                }
+            });
+            btnReset.addEventListener('click', () => {
+                if (detectedItems.length && confirm('⚠️ Reset hóa đơn?')) resetAll();
+            });
+
+            // Toggle alignment panel
+            const toggleAdjustBtn = document.getElementById('toggleAdjustBtn');
+            const adjustControlsBar = document.getElementById('adjustControlsBar');
+            if (toggleAdjustBtn && adjustControlsBar) {
+                toggleAdjustBtn.addEventListener('click', () => {
+                    const isHidden = adjustControlsBar.style.display === 'none';
+                    adjustControlsBar.style.display = isHidden ? 'flex' : 'none';
+                    toggleAdjustBtn.style.backgroundColor = isHidden ? 'var(--orange-light)' : '';
+                    toggleAdjustBtn.style.color = isHidden ? 'var(--orange)' : '';
+                    
+                    // Toggle pointer-events on the canvas
+                    canvas.style.pointerEvents = isHidden ? 'auto' : 'none';
+                    
+                    if (isHidden) {
+                        updateAdjustBoxSelectOptions();
+                    } else {
+                        // Reset dragging state just in case
+                        isDragging = false;
+                        draggedBoxKey = null;
+                        dragMode = null;
+                        canvas.style.cursor = 'default';
+                    }
+                });
+            }
+
+            startBtn.addEventListener('click', startCamera);
+            stopBtn.addEventListener('click', stopCamera);
+            
+            orientationSelect.addEventListener('change', (e) => {
+                selectedOrientationMode = e.target.value;
+                addLog(`⚙️ Thiết lập chiều khay sang: ${e.target.options[e.target.selectedIndex].text}`, 'highlight');
+                detectOrientation(true); // Ép chạy phát hiện lại ngay khi đổi cấu hình
+                updateAdjustBoxSelectOptions();
+            });
+
+            window.addEventListener('resize', () => { if (currentMode !== 'idle') resizeCanvas(); });
+            window.addEventListener('beforeunload', () => {
+                stopAllMedia();
+                if (uploadedFileURL) URL.revokeObjectURL(uploadedFileURL);
+            });
+
+            addLog('💡 Hãy chạy qua localhost (Live Server) để dùng camera!');
+            updateStatus('idle', 'Sẵn sàng');
+        })();
+    </script>
+</body>
+</html>
